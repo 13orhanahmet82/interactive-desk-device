@@ -1,0 +1,25 @@
+name: Check DeskBuddy
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tests/run.sh
+      - run: node tests/panel.js
+      - uses: arduino/setup-arduino-cli@v2
+      - name: Install Uno toolchain
+        run: |
+          arduino-cli core update-index
+          arduino-cli core install arduino:avr
+          arduino-cli lib install Servo
+      - name: Compile on Uno target
+        run: |
+          arduino-cli compile --fqbn arduino:avr:uno SensorTest
+          for s in 0 1; do
+            for p in 0 1; do
+              arduino-cli compile --fqbn arduino:avr:uno --build-property "compiler.cpp.extra_flags=-DUSE_SERVO=$s -DUSE_PIEZO=$p" DeskBuddy
+            done
+          done

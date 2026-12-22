@@ -1,0 +1,7 @@
+build/
+*.hex
+*.elf
+*.log
+.DS_Store
+.vscode/
+deskbuddy-*.csv

@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DeskBuddy • Distance monitor</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#ebf3ee;background:#0d171c;font:15px/1.5 system-ui,sans-serif;--mint:#6fe4bc;--dim:#a1b6bb;--line:#2c4149;--panel:#14242b}
+main{width:min(1100px,94%);margin:0 auto;padding:32px 0}header,.row,.keys,.actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:13px;font-size:26px;font-weight:700;letter-spacing:-1px}.logo svg{width:39px}
+small,.tag,.mono,button{font:600 12px/1.4 ui-monospace,Consolas,monospace;letter-spacing:1px}small,.tag{color:var(--dim);text-transform:uppercase}.tag{color:var(--mint);border:1px solid #346554;border-radius:20px;padding:7px 13px}
+button{color:#eaf1f3;background:#213741;padding:11px 15px;border:1px solid #3c525b;border-radius:9px;letter-spacing:0;cursor:pointer;font-size:13px}button:hover,button[aria-pressed=true]{color:var(--mint);border-color:var(--mint)}button:disabled{opacity:.5;cursor:default}
+.primary{color:#0e2725;background:var(--mint);border-color:var(--mint)}.primary:hover{color:#0d171c;background:#99f8d7}
+section{border:1px solid var(--line);border-radius:20px;background:var(--panel);padding:24px}#status{color:var(--dim);margin:10px 0 20px;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr 1.65fr;gap:16px}.leds{display:flex;gap:10px}.leds i{width:16px;height:16px;border:1px solid #58737b;border-radius:50%;background:#21363e}
+.leds i.on{background:var(--signal);border-color:var(--signal);box-shadow:0 0 15px var(--signal)}
+#reading{font-size:clamp(54px,7vw,80px);letter-spacing:-3px;line-height:1.2;font-weight:600;font-variant-numeric:tabular-nums}#zone{font-size:18px;font-weight:600;color:var(--signal)}
+.unit{font-size:21px;color:var(--dim);margin-left:8px}.dial{display:block;width:100%;max-width:315px;margin:6px auto 0}#needle{transition:transform .12s}
+h2{font-size:19px;margin:0;font-weight:600;letter-spacing:-.4px}.keys{justify-content:flex-start;gap:20px;color:var(--dim);font-size:13px}.keys span:before{content:'';display:inline-block;width:17px;border-top:3px solid;margin:0 6px 4px 0}.keys span:first-child:before{border-color:#a2b3c5}.keys span:last-child:before{border-color:var(--mint)}
+canvas{height:220px;width:100%;display:block;margin:10px 0}
+.stat{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;border-top:1px solid var(--line);padding-top:14px}.stat b{display:block;font:500 19px/1.6 monospace}
+#controls{margin-top:16px;display:grid;grid-template-columns:1fr 1.15fr;align-items:center;gap:38px}
+input{display:block;width:100%;margin:16px 0 6px;accent-color:var(--mint)}output{color:var(--mint);font:bold 17px monospace}
+p{margin:8px 0;color:var(--dim);font-size:14px}footer{margin-top:20px;color:var(--dim);font-size:13px}summary{cursor:pointer}#guide{max-width:850px}#result{color:var(--mint)}[hidden]{display:none!important}
+@media(max-width:850px){.grid,#controls{grid-template-columns:1fr;gap:12px}section{padding:18px}.dial{max-width:245px}main{padding-top:18px}button{padding:10px}.stat small{letter-spacing:0;font-size:10px}.stat b{font-size:16px}.actions{gap:7px}}
+</style>
+<main>
+<header><div class="logo"><svg viewBox="0 0 40 40" fill="none" stroke="#6fe4bc" stroke-width="3.5" stroke-linecap="round"><path d="M4 20h3m5-7q6 7 0 14m6-20q12 13 0 26M25 3q16 17 0 34"/></svg>DeskBuddy</div>
+<div class="actions"><span id="source" class="tag">Simulation</span><button id="export">↓ CSV</button><button class="primary" id="link">Connect Uno</button></div></header>
+<p id="status" role="status">Simulated HC-SR04 readings · Move the slider or run the threshold test.</p>
+<div class="grid">
+<section>
+<div class="row"><small>Filtered distance</small><div class="leds" title="D2 · D3 · D4"><i id="F"></i><i id="M"></i><i id="N"></i></div></div>
+<div><span id="reading">—</span><span class="unit">cm</span></div>
+<div id="zone">Waiting</div>
+<svg class="dial" viewBox="0 0 320 158" role="img" aria-label="Optional servo target">
+<path d="M44 107 A123 123 0 0 1 116 33" stroke="#64e3af" stroke-width="9" stroke-linecap="round" fill="none"/>
+<path d="M129 29 A123 123 0 0 1 191 29" stroke="#f8cb67" stroke-width="9" stroke-linecap="round" fill="none"/>
+<path d="M204 33 A123 123 0 0 1 276 107" stroke="#fb816e" stroke-width="9" stroke-linecap="round" fill="none"/>
+<g fill="#b5c5ca" font-size="12" font-family="monospace" text-anchor="middle"><text x="43" y="134">30°</text><text x="160" y="13">90°</text><text x="277" y="134">150°</text></g>
+<g id="needle"><path d="M154 148L159 44Q160 40 161 44L166 148Z" fill="#ecf7f5"/></g>
+<circle cx="160" cy="146" r="10" stroke="#bdd5d8" stroke-width="4" fill="#26404b"/></svg>
+<div class="row"><small>Servo target</small><span class="mono" id="servo">—</span></div>
+</section>
+<section><div class="row"><h2>Signal history</h2><div class="keys"><span>Raw</span><span>Median</span></div></div>
+<canvas id="chart" aria-label="Last 100 samples in centimetres"></canvas>
+<div class="stat"><div><small>Echo width</small><b id="echo">—</b></div><div><small>Valid samples</small><b id="valid">—</b></div><div><small>LED changes</small><b id="changes">—</b></div></div>
+</section></div>
+<section id="controls"><div><div class="row"><h2>Simulated target</h2><output id="cm">20 cm</output></div><input id="distance" type="range" min="2" max="60" step="0.5" value="20" aria-label="Simulated distance in cm"><div class="row"><small>2 cm</small><small>60 cm</small></div></div>
+<div><div class="actions"><button id="sweep" aria-pressed="true">Auto sweep</button><button id="loss" aria-pressed="false">No echo</button><button id="test">Threshold test</button><button id="reset">Reset</button></div><p id="result">The 1 cm margin keeps the active LED steady near each boundary.</p></div></section>
+<footer><details id="guide"><summary>Using an Arduino Uno R3 · 9600 baud</summary><p>Upload DeskBuddy.ino, close Serial Monitor, then use Connect Uno in desktop Chrome or Edge. If serial access is unavailable, serve this folder on localhost. No data leaves this page. The dial shows a target, not a measured angle. The servo and piezo are optional.</p>
+<p>The chart shows up to 100 samples. Counters and CSV cover the most recent 6,000. A missing echo clears the filter and lights the onboard LED. The threshold test replays 20 alternating inputs at 30.5 and 29.5 cm and pauses. Drag the slider to resume.</p></details></footer>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const labels={X:'No echo / out of range · L on',N:'Near · Red',M:'Middle · Yellow',F:'Far · Green'};
+const colors={X:'#a1b6bb',F:'#64e3af',M:'#f8cb67',N:'#fb816e'};
+let rows=[], window3=[], previous='X', mode='sweep', tick=0, reader, port, lastData=0, closing=false;
+function resetData(){rows=[];window3=[];previous='X';tick=0;render()}
+function simulate(us){
+  if(us<116 || us>23200){previous='X';window3=[];return [0,'X']}
+  if(!window3.length)window3=[us,us];
+  window3.push(us);window3=window3.slice(-3);
+  const m=window3.slice().sort((a,b)=>a-b)[1];
+  const lo=previous==='X'?580:previous==='N'?638:522;
+  const hi=previous==='X'?1740:previous==='F'?1682:1798;
+  previous=m<lo?'N':m>=hi?'F':'M';
+  return [Math.round(m*10/58),previous]
+}
+function add(ms,us,mm,z){
+  rows.push({ms,us,mm,z});if(rows.length>6000)rows.shift();render()
+}
+function render(){
+  const r=rows.at(-1),z=r?.z||'X',deg={F:30,M:90,N:150,X:90}[z];
+  document.body.style.setProperty('--signal',colors[z]);
+  $('zone').textContent=r?labels[z]:'Waiting for samples';
+  $('reading').textContent=z==='X'?'—':(r.mm/10).toFixed(1);
+  $('echo').textContent=r?r.us+' µs':'—';
+  $('servo').textContent=r?deg+'°':'—';
+  $('needle').style.transformOrigin='160px 146px';$('needle').style.transform='rotate('+(deg-90)+'deg)';
+  for(const key of 'FMN')$(key).classList.toggle('on',key===z);
+  $('valid').textContent=rows.filter(v=>v.z!=='X').length+' / '+rows.length;
+  $('changes').textContent=rows.reduce((n,v,i)=>n+(i>0&&v.z!==rows[i-1].z?1:0),0);
+  $('export').disabled=!r;draw()
+}
+function draw(){
+  const c=$('chart'),w=c.clientWidth,h=c.clientHeight,scale=window.devicePixelRatio||1;
+  c.width=w*scale;c.height=h*scale;
+  const ctx=c.getContext('2d');ctx.scale(scale,scale);ctx.font='12px monospace';
+  const data=rows.slice(-100),test=mode==='test',min=test?29:0;
+  let max=test?31:Math.max(60,...data.map(r=>r.z==='X'?0:Math.ceil(Math.max(r.us/58,r.mm/10)/30)*30));
+  const y=v=>h-23-(v-min)/(max-min)*(h-43);
+  const x=i=>36+(w-49)*i/(test?19:99);
+  const lines=test?[29,29.5,30,30.5,31]:max===60?[0,10,20,30,40,50,60]:[0,30,max/2,max];
+  for(const n of lines){
+    ctx.fillStyle='#9fb5bb';ctx.fillText(n,1,y(n)+4);
+    ctx.strokeStyle=n===30||n===10?'#60808b':'#293f48';ctx.setLineDash(n===10||n===30?[4,4]:[]);
+    ctx.beginPath();ctx.moveTo(36,y(n));ctx.lineTo(w-10,y(n));ctx.stroke()
+  }
+  ctx.setLineDash([]);ctx.fillText('cm',1,10);ctx.fillText(test?'20 samples':'100 samples',w-94,h-3);
+  for(const raw of [true,false]){
+    ctx.strokeStyle=raw?'#a2b3c5':'#6fe4bc';ctx.lineWidth=raw?1.8:2.6;ctx.beginPath();
+    let gap=true;
+    data.forEach((v,i)=>{if(v.z==='X'){gap=true;return}
+      const a=x(i),b=y(raw?v.us/58:v.mm/10);
+      if(gap)ctx.moveTo(a,b);else ctx.lineTo(a,b);gap=false
+    });ctx.stroke()
+  }
+}
+function setMode(m){
+  if(mode==='test'||mode==='saved'||m==='test')resetData();
+  mode=m;tick=0;$('source').textContent='Simulation';$('status').textContent='Simulated HC-SR04 readings · Move the slider or run the threshold test.';
+  $('sweep').setAttribute('aria-pressed',m==='sweep');$('loss').setAttribute('aria-pressed',m==='loss');
+  $('result').textContent='The 1 cm margin keeps the active LED steady near each boundary.';
+  if(m==='test'){
+    for(let i=0;i<20;i++){const us=i%2?1711:1769;add(i*100,us,...simulate(us))}
+    $('result').textContent='20 simulated samples · Direct threshold: 19 changes · DeskBuddy: '+$('changes').textContent+'. Drag to resume.';
+    $('cm').textContent='29.5 ↔ 30.5 cm'
+  }
+}
+function step(){
+  if(mode==='live'){
+    if(Date.now()-lastData>2200){
+      $('status').textContent='No recent DB1 data. Check the sketch and cable. Display paused.';
+      $('zone').textContent='Stream paused · last sample';
+    }return
+  }
+  if(mode==='test'||mode==='saved')return;
+  if(mode==='sweep')$('distance').value=26+21*Math.cos(tick++*Math.PI/50);
+  const cm=Number($('distance').value),us=mode==='loss'?0:Math.round(cm*58);
+  $('cm').textContent=us?cm.toFixed(1)+' cm':'No echo';
+  add(rows.length?rows.at(-1).ms+100:0,us,...simulate(us))
+}
+$('distance').oninput=()=>{setMode('manual');step()};
+$('sweep').onclick=()=>setMode(mode==='sweep'?'manual':'sweep');
+$('loss').onclick=()=>{setMode(mode==='loss'?'manual':'loss');step()};
+$('test').onclick=()=>setMode('test');
+$('reset').onclick=()=>{setMode('manual');resetData();$('distance').value=20;step()};
+$('export').onclick=()=>{
+  const src=['live','saved'].includes(mode)?'serial':'simulation';
+  const lines=rows.map(r=>[src,r.ms,r.us,r.mm,r.z].join(','));
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([['source,ms,echo_us,filtered_mm,zone',...lines].join('\n')+'\n'],{type:'text/csv'}));
+  a.download='deskbuddy-'+src+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500)
+};
+function parseLine(line){
+  const m=/^DB1,(\d{1,10}),(\d{1,5}),(\d{1,4}),([XNMF])$/.exec(line.trim());
+  if(!m)return;
+  const [,ms,us,mm,z]=m;
+  if(+ms>4294967295||+us>30000||+mm>4000||(+mm===0)!==(z==='X')||
+    (z==='X')===(+us>=116&&+us<=23200)||(z!=='X'&&+mm<20))return;
+  lastData=Date.now();$('status').textContent='Receiving DB1 · 9600 baud · Export CSV before disconnecting.';
+  add(+ms,+us,+mm,z)
+}
+$('link').onclick=async()=>{
+  if(reader){closing=true;$('link').disabled=true;await reader.cancel().catch(()=>{});return}
+  if(!navigator.serial){$('status').textContent='Web Serial unavailable. Try desktop Chrome or Edge on localhost.';return}
+  let notice='Disconnected. CSV is available until you start a simulation or reconnect.';
+  $('link').disabled=true;
+  try{
+    port=await navigator.serial.requestPort();await port.open({baudRate:9600});
+    reader=port.readable.getReader();closing=false;mode='live';$('sweep').setAttribute('aria-pressed',false);$('loss').setAttribute('aria-pressed',false);resetData();lastData=Date.now();
+    $('controls').hidden=true;$('source').textContent='USB serial';$('link').textContent='Disconnect';$('link').disabled=false;
+    $('status').textContent='Waiting for DB1 data…';
+    const decoder=new TextDecoder();let tail='';
+    while(!closing){
+      const {value,done}=await reader.read();if(done)break;
+      const lines=(tail+decoder.decode(value,{stream:true})).split('\n');tail=lines.pop();
+      if(tail.length>128)tail='';lines.forEach(parseLine)
+    }
+  }catch(e){notice=e.name==='NotFoundError'?'No port selected.':'Cannot read port. Check USB and close Serial Monitor. '+e.name}
+  finally{
+    if(reader)reader.releaseLock();reader=null;
+    if(port)await port.close().catch(()=>{});port=null;
+    if(mode==='live'){mode='saved';$('result').textContent='Last USB session paused. Export CSV before starting a simulation.'; $('cm').textContent='Paused'}
+    $('link').disabled=false;$('link').textContent='Connect Uno';$('source').textContent=mode==='saved'?'USB paused':'Simulation';$('controls').hidden=false;
+    $('status').textContent=notice
+  }
+};
+window.onresize=draw;step();setInterval(step,100);
+</script></html>
